@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_hr_employee_loan_schedule_wizard_form" model="ir.ui.view">
+        <field name="name">hr.employee.loan.schedule.wizard.form</field>
+        <field name="model">hr.employee.loan.schedule.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Amortization Schedule">
+                <group>
+                    <field name="loan_id" readonly="1"/>
+                    <field name="currency_id" invisible="1"/>
+                </group>
+                <field name="line_ids" readonly="1">
+                    <list string="Schedule" create="0" delete="0" edit="0">
+                        <field name="sequence"/>
+                        <field name="due_date"/>
+                        <field name="interest_amount" sum="Total Interest"/>
+                        <field name="principal_amount" sum="Total Principal"/>
+                        <field name="payment_amount" sum="Total Payments"/>
+                        <field name="balance"/>
+                        <field name="currency_id" column_invisible="True"/>
+                    </list>
+                </field>
+                <footer>
+                    <button string="Close" special="cancel" class="btn-primary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+</odoo>
