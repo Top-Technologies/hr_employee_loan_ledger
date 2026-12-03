@@ -6,10 +6,27 @@ from odoo.tools import float_compare, float_is_zero, float_round
 
 class HrEmployeeLoan(models.Model):
     _name = 'hr.employee.loan'
-    _description = 'Employee Loan Agreement'
+    _description = 'Employee Deduction'
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'loan_date desc, id desc'
     _check_company_auto = True
+
+    DEDUCTION_TYPES = [
+        ('salary_advance', 'Salary Advance'),
+        ('program_advance', 'Program Advance'),
+        ('misc_advance', 'Miscellaneous Advance'),
+        ('loan', 'Loan'),
+        ('other_deduction', 'Other Deduction'),
+        ('cost_sharing', 'Cost Sharing'),
+        ('penalty', 'Penalty'),
+        ('credit_repays', 'Credit Repays'),
+        ('court_case', 'Court Case'),
+        ('advance_payment', 'Advance Payment'),
+        ('tel_deduction', '20% Tel. Deduction'),
+        ('debit_balance', 'Debit Balance'),
+        ('pf_returnable', 'PF Returnable'),
+        ('donation', 'Donation'),
+    ]
 
     name = fields.Char(
         string='Reference',
@@ -48,14 +65,27 @@ class HrEmployeeLoan(models.Model):
         required=True,
         default=lambda self: self.env.company.currency_id,
     )
+    deduction_type = fields.Selection(
+        selection=DEDUCTION_TYPES,
+        string='Deduction Type',
+        required=True,
+        default='loan',
+        tracking=True,
+        index=True,
+    )
+    is_loan_type = fields.Boolean(
+        string='Is Loan Type',
+        compute='_compute_is_loan_type',
+        store=True,
+    )
     loan_date = fields.Date(
-        string='Loan Date',
+        string='Date Taken',
         required=True,
         default=fields.Date.context_today,
         tracking=True,
     )
     principal_amount = fields.Monetary(
-        string='Principal Amount',
+        string='Amount',
         required=True,
         currency_field='currency_id',
         tracking=True,
@@ -73,7 +103,7 @@ class HrEmployeeLoan(models.Model):
         ],
         string='Interest Type',
         required=True,
-        default='reducing',
+        default='flat',
         tracking=True,
     )
     installments = fields.Integer(
@@ -81,7 +111,7 @@ class HrEmployeeLoan(models.Model):
         required=True,
         default=12,
         tracking=True,
-        help='Number of monthly installments.',
+        help='Number of monthly installments / deduction periods.',
     )
     installment_amount = fields.Monetary(
         string='Installment Amount',
@@ -144,10 +174,10 @@ class HrEmployeeLoan(models.Model):
     )
     deduct_from_salary = fields.Boolean(
         string='Deduct from Salary',
-        default=False,
+        default=True,
         tracking=True,
         help='If enabled, create a payroll salary adjustment so each payslip '
-             'deducts the installment and posts it to the loan ledger when the payslip is paid.',
+             'deducts the installment and posts it to the deduction ledger when the payslip is paid.',
     )
     salary_attachment_id = fields.Many2one(
         comodel_name='hr.salary.attachment',
@@ -157,6 +187,20 @@ class HrEmployeeLoan(models.Model):
         ondelete='set null',
     )
     notes = fields.Text(string='Notes')
+
+    @api.depends('deduction_type')
+    def _compute_is_loan_type(self):
+        for loan in self:
+            loan.is_loan_type = loan.deduction_type == 'loan'
+
+    def _get_deduction_type_label(self):
+        self.ensure_one()
+        return dict(self.DEDUCTION_TYPES).get(self.deduction_type, _('Deduction'))
+
+    @api.onchange('deduction_type')
+    def _onchange_deduction_type(self):
+        if not self.interest_type:
+            self.interest_type = 'flat'
 
     @api.depends(
         'principal_amount',
@@ -230,7 +274,7 @@ class HrEmployeeLoan(models.Model):
             if float_compare(
                 loan.principal_amount, 0.0, precision_rounding=currency.rounding
             ) <= 0:
-                raise ValidationError(_('Principal amount must be greater than zero.'))
+                raise ValidationError(_('Amount must be greater than zero.'))
             if loan.installments <= 0:
                 raise ValidationError(_('Number of installments must be greater than zero.'))
             if loan.interest_rate < 0:
@@ -276,13 +320,14 @@ class HrEmployeeLoan(models.Model):
             'loan_date',
             'employee_id',
             'currency_id',
+            'deduction_type',
         }
         if protected.intersection(vals):
             locked = self.filtered(lambda l: l.state in ('active', 'paid'))
             if locked:
                 raise UserError(
                     _(
-                        'You cannot modify loan terms on Active or Paid loans. '
+                        'You cannot modify deduction terms on Active or Paid records. '
                         'Cancel and recreate, or post an Adjustment entry.'
                     )
                 )
@@ -299,26 +344,26 @@ class HrEmployeeLoan(models.Model):
     def unlink(self):
         if self.filtered(lambda l: l.state not in ('draft', 'cancelled')):
             raise UserError(
-                _('Only Draft or Cancelled loans can be deleted.')
+                _('Only Draft or Cancelled deductions can be deleted.')
             )
         return super().unlink()
 
     def action_approve(self):
         for loan in self:
             if loan.state != 'draft':
-                raise UserError(_('Only draft loans can be approved.'))
+                raise UserError(_('Only draft deductions can be approved.'))
             loan.state = 'approved'
         return True
 
     def action_activate(self):
         for loan in self:
             if loan.state not in ('draft', 'approved'):
-                raise UserError(_('Only Draft or Approved loans can be activated.'))
+                raise UserError(_('Only Draft or Approved deductions can be activated.'))
             if loan.ledger_line_ids.filtered(
                 lambda l: l.transaction_type == 'disbursement'
             ):
                 raise UserError(
-                    _('Loan %s already has a disbursement entry.', loan.name)
+                    _('Deduction %s already has an opening ledger entry.', loan.name)
                 )
             loan._create_disbursement_entry()
             loan.state = 'active'
@@ -329,11 +374,11 @@ class HrEmployeeLoan(models.Model):
     def action_cancel(self):
         for loan in self:
             if loan.state == 'paid':
-                raise UserError(_('Paid loans cannot be cancelled.'))
+                raise UserError(_('Paid deductions cannot be cancelled.'))
             if loan.ledger_line_ids and loan.state == 'active':
                 raise UserError(
                     _(
-                        'Active loans with ledger entries cannot be cancelled. '
+                        'Active deductions with ledger entries cannot be cancelled. '
                         'Post adjusting repayments or reverse entries first.'
                     )
                 )
@@ -344,7 +389,7 @@ class HrEmployeeLoan(models.Model):
     def action_reset_draft(self):
         for loan in self:
             if loan.state != 'cancelled':
-                raise UserError(_('Only cancelled loans can be reset to draft.'))
+                raise UserError(_('Only cancelled deductions can be reset to draft.'))
             if loan.ledger_line_ids:
                 raise UserError(
                     _('Cannot reset to draft while ledger entries exist.')
@@ -357,11 +402,11 @@ class HrEmployeeLoan(models.Model):
         Ledger = self.env['hr.employee.loan.ledger']
         for loan in self:
             if loan.state != 'active':
-                raise UserError(_('Interest can only be accrued on Active loans.'))
+                raise UserError(_('Interest can only be accrued on Active deductions.'))
             currency = loan.currency_id
             balance = loan.balance_due
             if float_is_zero(balance, precision_rounding=currency.rounding):
-                raise UserError(_('Loan %s has no outstanding balance.', loan.name))
+                raise UserError(_('Deduction %s has no outstanding balance.', loan.name))
 
             if loan.interest_type == 'flat':
                 # Spread total scheduled interest evenly across installments
@@ -403,10 +448,10 @@ class HrEmployeeLoan(models.Model):
     def action_register_payment(self):
         self.ensure_one()
         if self.state not in ('active', 'approved'):
-            raise UserError(_('Payments can only be registered on Active loans.'))
+            raise UserError(_('Payments can only be registered on Active deductions.'))
         return {
             'type': 'ir.actions.act_window',
-            'name': _('Register Loan Payment'),
+            'name': _('Register Deduction Payment'),
             'res_model': 'hr.employee.loan.payment.wizard',
             'view_mode': 'form',
             'target': 'new',
@@ -427,7 +472,11 @@ class HrEmployeeLoan(models.Model):
             'loan_id': self.id,
             'date': self.loan_date or fields.Date.context_today(self),
             'transaction_type': 'disbursement',
-            'reference': _('Loan disbursement — %s', self.name),
+            'reference': _(
+                '%(type)s opening — %(ref)s',
+                type=self._get_deduction_type_label(),
+                ref=self.name,
+            ),
             'debit': self.principal_amount,
             'credit': 0.0,
         })
@@ -543,7 +592,11 @@ class HrEmployeeLoan(models.Model):
                 vals = {
                     'monthly_amount': monthly,
                     'total_amount': max(total, attachment.paid_amount + loan.balance_due),
-                    'description': _('Employee Loan Repayment — %s', loan.name),
+                    'description': _(
+                        '%(type)s — %(ref)s',
+                        type=loan._get_deduction_type_label(),
+                        ref=loan.name,
+                    ),
                 }
                 if attachment.state != 'open' and loan.state == 'active':
                     vals.update({'state': 'open', 'date_end': False})
@@ -553,7 +606,11 @@ class HrEmployeeLoan(models.Model):
             attachment = Attachment.create({
                 'employee_ids': [(6, 0, [loan.employee_id.id])],
                 'company_id': loan.company_id.id,
-                'description': _('Employee Loan Repayment — %s', loan.name),
+                'description': _(
+                    '%(type)s — %(ref)s',
+                    type=loan._get_deduction_type_label(),
+                    ref=loan.name,
+                ),
                 'other_input_type_id': input_type.id,
                 'duration_type': 'limited',
                 'monthly_amount': monthly,
@@ -658,7 +715,7 @@ class HrEmployeeLoan(models.Model):
     def action_open_salary_attachment(self):
         self.ensure_one()
         if not self.salary_attachment_id:
-            raise UserError(_('No salary adjustment is linked to this loan.'))
+            raise UserError(_('No salary adjustment is linked to this deduction.'))
         return {
             'type': 'ir.actions.act_window',
             'name': _('Salary Adjustment'),

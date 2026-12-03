@@ -6,13 +6,13 @@ from odoo.tools import float_compare, float_is_zero, float_round
 
 class HrEmployeeLoanLedger(models.Model):
     _name = 'hr.employee.loan.ledger'
-    _description = 'Employee Loan Ledger'
+    _description = 'Employee Deduction Ledger'
     _order = 'date asc, id asc'
     _check_company_auto = True
 
     loan_id = fields.Many2one(
         comodel_name='hr.employee.loan',
-        string='Loan',
+        string='Deduction',
         required=True,
         index=True,
         ondelete='cascade',

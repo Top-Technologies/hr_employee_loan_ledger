@@ -7,11 +7,11 @@ class HrSalaryAttachment(models.Model):
 
     loan_id = fields.Many2one(
         comodel_name='hr.employee.loan',
-        string='Employee Loan',
+        string='Employee Deduction',
         ondelete='set null',
         index=True,
         copy=False,
-        help='Linked employee loan repaid through this salary adjustment.',
+        help='Linked employee deduction repaid through this salary adjustment.',
     )
 
     def record_payment(self, total_amount):

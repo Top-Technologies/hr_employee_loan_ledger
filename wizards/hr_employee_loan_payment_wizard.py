@@ -6,7 +6,7 @@ from odoo.tools import float_compare, float_is_zero, float_round
 
 class HrEmployeeLoanPaymentWizard(models.TransientModel):
     _name = 'hr.employee.loan.payment.wizard'
-    _description = 'Register Employee Loan Payment'
+    _description = 'Register Employee Deduction Payment'
 
     employee_id = fields.Many2one(
         comodel_name='hr.employee',
@@ -15,7 +15,7 @@ class HrEmployeeLoanPaymentWizard(models.TransientModel):
     )
     loan_id = fields.Many2one(
         comodel_name='hr.employee.loan',
-        string='Loan',
+        string='Deduction',
         required=True,
         domain="[('employee_id', '=', employee_id), ('state', '=', 'active')]",
     )
@@ -97,7 +97,7 @@ class HrEmployeeLoanPaymentWizard(models.TransientModel):
         self.ensure_one()
         loan = self.loan_id
         if loan.state != 'active':
-            raise UserError(_('Payments can only be posted on Active loans.'))
+            raise UserError(_('Payments can only be posted on Active deductions.'))
 
         currency = loan.currency_id
         amount = float_round(self.amount, precision_rounding=currency.rounding)
@@ -115,9 +115,9 @@ class HrEmployeeLoanPaymentWizard(models.TransientModel):
             self.payment_source, ''
         )
         reference = self.reference or _(
-            '%(source)s repayment — %(loan)s',
+            '%(source)s repayment — %(deduction)s',
             source=source_label,
-            loan=loan.name,
+            deduction=loan.name,
         )
 
         self.env['hr.employee.loan.ledger'].create({
