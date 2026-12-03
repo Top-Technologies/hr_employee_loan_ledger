@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Loan List -->
+    <!-- Deduction List -->
     <record id="view_hr_employee_loan_list" model="ir.ui.view">
         <field name="name">hr.employee.loan.list</field>
         <field name="model">hr.employee.loan</field>
         <field name="arch" type="xml">
-            <list string="Employee Loans"
+            <list string="Employee Deductions"
                   decoration-info="state == 'draft'"
                   decoration-primary="state == 'approved'"
                   decoration-warning="state == 'active'"
@@ -14,11 +14,12 @@
                   decoration-muted="state == 'cancelled'">
                 <field name="name"/>
                 <field name="employee_id"/>
+                <field name="deduction_type"/>
                 <field name="department_id" optional="show"/>
                 <field name="loan_date"/>
-                <field name="principal_amount" sum="Total Principal"/>
-                <field name="interest_type"/>
-                <field name="interest_rate"/>
+                <field name="principal_amount" sum="Total Amount"/>
+                <field name="interest_type" optional="hide"/>
+                <field name="interest_rate" optional="hide"/>
                 <field name="installments"/>
                 <field name="installment_amount" optional="show"/>
                 <field name="deduct_from_salary" optional="show"/>
@@ -37,22 +38,22 @@
         </field>
     </record>
 
-    <!-- Loan Form -->
+    <!-- Deduction Form -->
     <record id="view_hr_employee_loan_form" model="ir.ui.view">
         <field name="name">hr.employee.loan.form</field>
         <field name="model">hr.employee.loan</field>
         <field name="arch" type="xml">
-            <form string="Employee Loan">
+            <form string="Employee Deduction">
                 <header>
                     <button name="action_approve" type="object" string="Approve"
                             class="oe_highlight"
                             invisible="state != 'draft'"
                             groups="hr.group_hr_manager"/>
-                    <button name="action_activate" type="object" string="Activate &amp; Disburse"
+                    <button name="action_activate" type="object" string="Activate"
                             class="oe_highlight"
                             invisible="state not in ('draft', 'approved')"
                             groups="hr.group_hr_manager"
-                            confirm="This will post the principal disbursement to the ledger and set the loan to Active."/>
+                            confirm="This will post the opening amount to the ledger and set the deduction to Active."/>
                     <button name="action_view_schedule" type="object"
                             string="View Amortization Schedule"
                             invisible="state == 'cancelled'"
@@ -83,9 +84,12 @@
                         </h1>
                     </div>
                     <group>
-                        <group string="Loan Details">
+                        <group string="Deduction Details">
                             <field name="employee_id" options="{'no_create': True}"
                                      readonly="state in ('active', 'paid')"/>
+                            <field name="deduction_type"
+                                     readonly="state in ('active', 'paid')"/>
+                            <field name="is_loan_type" invisible="1"/>
                             <field name="department_id"/>
                             <field name="loan_date" readonly="state in ('active', 'paid')"/>
                             <field name="company_id" groups="base.group_multi_company"
@@ -96,8 +100,10 @@
                         </group>
                         <group string="Terms">
                             <field name="principal_amount" readonly="state in ('active', 'paid')"/>
-                            <field name="interest_type" readonly="state in ('active', 'paid')"/>
-                            <field name="interest_rate" readonly="state in ('active', 'paid')"/>
+                            <field name="interest_type"
+                                     readonly="state in ('active', 'paid')"/>
+                            <field name="interest_rate"
+                                     readonly="state in ('active', 'paid')"/>
                             <field name="installments" readonly="state in ('active', 'paid')"/>
                             <field name="installment_amount"/>
                         </group>
@@ -129,7 +135,7 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="Loan Ledger" name="ledger">
+                        <page string="Deduction Ledger" name="ledger">
                             <field name="ledger_line_ids" readonly="state in ('paid', 'cancelled')">
                                 <list string="Ledger" create="1" delete="1"
                                       default_order="date asc, id asc"
@@ -159,14 +165,15 @@
         </field>
     </record>
 
-    <!-- Loan Search -->
+    <!-- Deduction Search -->
     <record id="view_hr_employee_loan_search" model="ir.ui.view">
         <field name="name">hr.employee.loan.search</field>
         <field name="model">hr.employee.loan</field>
         <field name="arch" type="xml">
-            <search string="Search Loans">
+            <search string="Search Deductions">
                 <field name="name"/>
                 <field name="employee_id"/>
+                <field name="deduction_type"/>
                 <field name="department_id"/>
                 <filter string="Draft" name="filter_draft" domain="[('state', '=', 'draft')]"/>
                 <filter string="Approved" name="filter_approved" domain="[('state', '=', 'approved')]"/>
@@ -174,12 +181,16 @@
                 <filter string="Paid" name="filter_paid" domain="[('state', '=', 'paid')]"/>
                 <filter string="Cancelled" name="filter_cancelled" domain="[('state', '=', 'cancelled')]"/>
                 <separator/>
-                <filter string="Flat Rate" name="filter_flat" domain="[('interest_type', '=', 'flat')]"/>
-                <filter string="Reducing Balance" name="filter_reducing" domain="[('interest_type', '=', 'reducing')]"/>
+                <filter string="Loan" name="filter_type_loan" domain="[('deduction_type', '=', 'loan')]"/>
+                <filter string="Salary Advance" name="filter_type_salary_advance" domain="[('deduction_type', '=', 'salary_advance')]"/>
+                <filter string="Cost Sharing" name="filter_type_cost_sharing" domain="[('deduction_type', '=', 'cost_sharing')]"/>
+                <filter string="Penalty" name="filter_type_penalty" domain="[('deduction_type', '=', 'penalty')]"/>
+                <separator/>
+                <filter string="Deduct from Salary" name="filter_deduct_salary" domain="[('deduct_from_salary', '=', True)]"/>
                 <group>
                     <filter string="Employee" name="group_employee" context="{'group_by': 'employee_id'}"/>
+                    <filter string="Deduction Type" name="group_deduction_type" context="{'group_by': 'deduction_type'}"/>
                     <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
-                    <filter string="Interest Type" name="group_interest_type" context="{'group_by': 'interest_type'}"/>
                     <filter string="Company" name="group_company" context="{'group_by': 'company_id'}"
                             groups="base.group_multi_company"/>
                 </group>
@@ -187,20 +198,20 @@
         </field>
     </record>
 
-    <!-- Loan Action -->
+    <!-- Deduction Action -->
     <record id="action_hr_employee_loan" model="ir.actions.act_window">
-        <field name="name">Employee Loans</field>
+        <field name="name">Employee Deductions</field>
         <field name="res_model">hr.employee.loan</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="view_hr_employee_loan_search"/>
         <field name="context">{}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
-                Create an employee loan agreement
+                Create an employee deduction
             </p>
             <p>
-                Approve and activate to disburse principal into the loan ledger,
-                then accrue interest and register repayments until the balance reaches zero.
+                Select the deduction type, approve and activate it, then repay via
+                salary deduction or manual payment until the balance reaches zero.
             </p>
         </field>
     </record>

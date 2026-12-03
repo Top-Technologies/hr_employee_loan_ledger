@@ -5,7 +5,7 @@
         <field name="name">hr.employee.loan.payment.wizard.form</field>
         <field name="model">hr.employee.loan.payment.wizard</field>
         <field name="arch" type="xml">
-            <form string="Register Loan Payment">
+            <form string="Register Deduction Payment">
                 <group>
                     <group>
                         <field name="employee_id" options="{'no_create': True}"/>
@@ -30,7 +30,7 @@
     </record>
 
     <record id="action_hr_employee_loan_payment_wizard" model="ir.actions.act_window">
-        <field name="name">Register Loan Payment</field>
+        <field name="name">Register Deduction Payment</field>
         <field name="res_model">hr.employee.loan.payment.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>

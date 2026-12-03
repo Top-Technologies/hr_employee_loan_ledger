@@ -10,24 +10,24 @@ class HrEmployee(models.Model):
     loan_ids = fields.One2many(
         comodel_name='hr.employee.loan',
         inverse_name='employee_id',
-        string='Loans',
+        string='Deductions',
     )
     loan_ledger_ids = fields.One2many(
         comodel_name='hr.employee.loan.ledger',
         inverse_name='employee_id',
-        string='Loan Ledger',
+        string='Deduction Ledger',
     )
     loan_count = fields.Integer(
-        string='Loan Count',
+        string='Deduction Count',
         compute='_compute_loan_kpis',
     )
     loan_balance_total = fields.Monetary(
-        string='Active Loan Balance',
+        string='Active Deduction Balance',
         compute='_compute_loan_kpis',
         currency_field='currency_id',
     )
     loan_principal_total = fields.Monetary(
-        string='Total Principal',
+        string='Total Amount',
         compute='_compute_loan_kpis',
         currency_field='currency_id',
     )
@@ -74,7 +74,7 @@ class HrEmployee(models.Model):
         self.ensure_one()
         return {
             'type': 'ir.actions.act_window',
-            'name': _('Employee Loans'),
+            'name': _('Employee Deductions'),
             'res_model': 'hr.employee.loan',
             'view_mode': 'list,form',
             'domain': [('employee_id', '=', self.id)],
@@ -92,11 +92,11 @@ class HrEmployee(models.Model):
         self.ensure_one()
         active_loans = self.loan_ids.filtered(lambda l: l.state == 'active')
         if not active_loans:
-            raise UserError(_('This employee has no active loans to repay.'))
+            raise UserError(_('This employee has no active deductions to repay.'))
         loan = active_loans[:1]
         return {
             'type': 'ir.actions.act_window',
-            'name': _('Register Loan Payment'),
+            'name': _('Register Deduction Payment'),
             'res_model': 'hr.employee.loan.payment.wizard',
             'view_mode': 'form',
             'target': 'new',

@@ -1,18 +1,18 @@
 {
-    'name': 'Employee Loan Management & Ledger',
-    'version': '19.0.1.1.0',
+    'name': 'Employee Deduction Management & Ledger',
+    'version': '19.0.1.2.0',
     'category': 'Human Resources',
-    'summary': 'Employee loan agreements with interest amortization and chronological ledger',
+    'summary': 'Employee deductions (loan, advances, penalties, etc.) with ledger and optional salary deduction',
     'description': """
-Employee Loan Management & Ledger
-=================================
-Adds a complete loan lifecycle on the employee form:
+Employee Deduction Management & Ledger
+======================================
+Adds a deduction lifecycle on the employee form:
 
-* Loan agreements with Flat Rate or Reducing Balance interest
-* Chronological transaction ledger (disbursement, interest, repayment, adjustment)
+* Deduction types: Salary Advance, Loan, Cost Sharing, Penalty, Donation, and more
+* Chronological transaction ledger (opening, interest, repayment, adjustment)
 * Running balance with overpayment protection and auto-paid state
 * Optional Deduct from Salary via payroll Salary Adjustments
-* Register Payment wizard for ad-hoc / payroll repayments
+* Register Payment wizard for ad-hoc repayments
 * Multi-company rules; HR Manager create/approve, HR User read
     """,
     'author': 'Top Technologies',
