@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="deduction_type_salary_advance" model="hr.employee.deduction.type">
+            <field name="name">Salary Advance</field>
+            <field name="code">salary_advance</field>
+            <field name="sequence">10</field>
+        </record>
+        <record id="deduction_type_program_advance" model="hr.employee.deduction.type">
+            <field name="name">Program Advance</field>
+            <field name="code">program_advance</field>
+            <field name="sequence">20</field>
+        </record>
+        <record id="deduction_type_misc_advance" model="hr.employee.deduction.type">
+            <field name="name">Miscellaneous Advance</field>
+            <field name="code">misc_advance</field>
+            <field name="sequence">30</field>
+        </record>
+        <record id="deduction_type_loan" model="hr.employee.deduction.type">
+            <field name="name">Loan</field>
+            <field name="code">loan</field>
+            <field name="sequence">40</field>
+        </record>
+        <record id="deduction_type_other_deduction" model="hr.employee.deduction.type">
+            <field name="name">Other Deduction</field>
+            <field name="code">other_deduction</field>
+            <field name="sequence">50</field>
+        </record>
+        <record id="deduction_type_cost_sharing" model="hr.employee.deduction.type">
+            <field name="name">Cost Sharing</field>
+            <field name="code">cost_sharing</field>
+            <field name="sequence">60</field>
+        </record>
+        <record id="deduction_type_penalty" model="hr.employee.deduction.type">
+            <field name="name">Penalty</field>
+            <field name="code">penalty</field>
+            <field name="sequence">70</field>
+        </record>
+        <record id="deduction_type_credit_repays" model="hr.employee.deduction.type">
+            <field name="name">Credit Repays</field>
+            <field name="code">credit_repays</field>
+            <field name="sequence">80</field>
+        </record>
+        <record id="deduction_type_court_case" model="hr.employee.deduction.type">
+            <field name="name">Court Case</field>
+            <field name="code">court_case</field>
+            <field name="sequence">90</field>
+            <field name="has_installments" eval="False"/>
+            <field name="is_infinite" eval="True"/>
+        </record>
+        <record id="deduction_type_advance_payment" model="hr.employee.deduction.type">
+            <field name="name">Advance Payment</field>
+            <field name="code">advance_payment</field>
+            <field name="sequence">100</field>
+        </record>
+        <record id="deduction_type_tel_deduction" model="hr.employee.deduction.type">
+            <field name="name">20% Tel. Deduction</field>
+            <field name="code">tel_deduction</field>
+            <field name="sequence">110</field>
+            <field name="is_tel_deduction" eval="True"/>
+            <field name="has_installments" eval="True"/>
+        </record>
+        <record id="deduction_type_debit_balance" model="hr.employee.deduction.type">
+            <field name="name">Debit Balance</field>
+            <field name="code">debit_balance</field>
+            <field name="sequence">120</field>
+        </record>
+        <record id="deduction_type_pf_returnable" model="hr.employee.deduction.type">
+            <field name="name">PF Returnable</field>
+            <field name="code">pf_returnable</field>
+            <field name="sequence">130</field>
+        </record>
+        <record id="deduction_type_donation" model="hr.employee.deduction.type">
+            <field name="name">Donation</field>
+            <field name="code">donation</field>
+            <field name="sequence">140</field>
+        </record>
+    </data>
+</odoo>

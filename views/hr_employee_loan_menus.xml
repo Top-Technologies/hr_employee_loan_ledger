@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Menus removed: loans are accessed from the employee form. -->
+    <!-- Remove old loan menus if they still exist from earlier installs -->
     <delete model="ir.ui.menu" id="menu_hr_employee_loan_payment"/>
     <delete model="ir.ui.menu" id="menu_hr_employee_loan_ledger"/>
     <delete model="ir.ui.menu" id="menu_hr_employee_loan"/>
     <delete model="ir.ui.menu" id="menu_hr_employee_loan_root"/>
+
+    <menuitem id="menu_hr_employee_deduction_type"
+              name="Deduction Types"
+              parent="hr.menu_human_resources_configuration"
+              action="action_hr_employee_deduction_type"
+              sequence="45"
+              groups="hr.group_hr_manager"/>
 </odoo>

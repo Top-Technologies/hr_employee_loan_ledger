@@ -1,19 +1,18 @@
 {
     'name': 'Employee Deduction Management & Ledger',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.0',
     'category': 'Human Resources',
-    'summary': 'Employee deductions (loan, advances, penalties, etc.) with ledger and optional salary deduction',
+    'summary': 'Configurable employee deductions with ledger, tel breakdown, and optional salary deduction',
     'description': """
 Employee Deduction Management & Ledger
 ======================================
 Adds a deduction lifecycle on the employee form:
 
-* Deduction types: Salary Advance, Loan, Cost Sharing, Penalty, Donation, and more
-* Chronological transaction ledger (opening, interest, repayment, adjustment)
-* Running balance with overpayment protection and auto-paid state
-* Optional Deduct from Salary via payroll Salary Adjustments
-* Register Payment wizard for ad-hoc repayments
-* Multi-company rules; HR Manager create/approve, HR User read
+* Configurable deduction types (Salary Advance, Loan, Court Case, 20% Tel., etc.)
+* Court Case / infinite types without installments
+* 20% Tel. Deduction breakdown with automatic total
+* Interest type and rate available for all types
+* Chronological ledger and optional payroll salary deduction
     """,
     'author': 'Top Technologies',
     'license': 'LGPL-3',
@@ -22,6 +21,8 @@ Adds a deduction lifecycle on the employee form:
         'security/hr_employee_loan_security.xml',
         'security/ir.model.access.csv',
         'data/ir_sequence_data.xml',
+        'data/hr_employee_deduction_type_data.xml',
+        'views/hr_employee_deduction_type_views.xml',
         'views/hr_employee_loan_views.xml',
         'views/hr_employee_loan_ledger_views.xml',
         'views/hr_employee_views.xml',
