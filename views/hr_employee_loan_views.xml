@@ -14,14 +14,16 @@
                   decoration-muted="state == 'cancelled'">
                 <field name="name"/>
                 <field name="employee_id"/>
-                <field name="deduction_type"/>
+                <field name="deduction_type_id"/>
                 <field name="department_id" optional="show"/>
                 <field name="loan_date"/>
                 <field name="principal_amount" sum="Total Amount"/>
-                <field name="interest_type" optional="hide"/>
-                <field name="interest_rate" optional="hide"/>
-                <field name="installments"/>
+                <field name="interest_type" optional="show"/>
+                <field name="interest_rate" optional="show"/>
+                <field name="installments" optional="show"/>
                 <field name="installment_amount" optional="show"/>
+                <field name="is_infinite" optional="hide"/>
+                <field name="is_tel_deduction" optional="hide"/>
                 <field name="deduct_from_salary" optional="show"/>
                 <field name="total_interest" optional="hide"/>
                 <field name="total_payable" optional="hide"/>
@@ -56,7 +58,7 @@
                             confirm="This will post the opening amount to the ledger and set the deduction to Active."/>
                     <button name="action_view_schedule" type="object"
                             string="View Amortization Schedule"
-                            invisible="state == 'cancelled'"
+                            invisible="state == 'cancelled' or is_infinite or not has_installments"
                             groups="hr.group_hr_user"/>
                     <button name="action_accrue_interest" type="object"
                             string="Accrue Monthly Interest"
@@ -87,9 +89,12 @@
                         <group string="Deduction Details">
                             <field name="employee_id" options="{'no_create': True}"
                                      readonly="state in ('active', 'paid')"/>
-                            <field name="deduction_type"
+                            <field name="deduction_type_id"
+                                     options="{'no_create': True, 'no_open': False}"
                                      readonly="state in ('active', 'paid')"/>
-                            <field name="is_loan_type" invisible="1"/>
+                            <field name="is_infinite" invisible="1"/>
+                            <field name="has_installments" invisible="1"/>
+                            <field name="is_tel_deduction" invisible="1"/>
                             <field name="department_id"/>
                             <field name="loan_date" readonly="state in ('active', 'paid')"/>
                             <field name="company_id" groups="base.group_multi_company"
@@ -99,15 +104,37 @@
                                      readonly="state in ('active', 'paid')"/>
                         </group>
                         <group string="Terms">
-                            <field name="principal_amount" readonly="state in ('active', 'paid')"/>
+                            <field name="principal_amount"
+                                     invisible="is_tel_deduction"
+                                     readonly="state in ('active', 'paid')"/>
                             <field name="interest_type"
                                      readonly="state in ('active', 'paid')"/>
                             <field name="interest_rate"
                                      readonly="state in ('active', 'paid')"/>
-                            <field name="installments" readonly="state in ('active', 'paid')"/>
-                            <field name="installment_amount"/>
+                            <field name="installments"
+                                     invisible="is_infinite or not has_installments"
+                                     readonly="state in ('active', 'paid')"/>
+                            <field name="installment_amount"
+                                     string="Installment / Monthly Deduction"/>
                         </group>
                     </group>
+
+                    <group string="20% Tel. Deduction Breakdown" invisible="not is_tel_deduction">
+                        <group>
+                            <field name="tel_intl_calls_sms"
+                                     readonly="state in ('active', 'paid')"/>
+                            <field name="tel_gift_package"
+                                     readonly="state in ('active', 'paid')"/>
+                        </group>
+                        <group>
+                            <field name="tel_over_under_adjustment"
+                                     readonly="state in ('active', 'paid')"/>
+                            <field name="tel_excess_usage"
+                                     readonly="state in ('active', 'paid')"/>
+                            <field name="tel_total_deduction"/>
+                        </group>
+                    </group>
+
                     <group>
                         <group string="Payroll Deduction">
                             <field name="deduct_from_salary"
@@ -173,7 +200,7 @@
             <search string="Search Deductions">
                 <field name="name"/>
                 <field name="employee_id"/>
-                <field name="deduction_type"/>
+                <field name="deduction_type_id"/>
                 <field name="department_id"/>
                 <filter string="Draft" name="filter_draft" domain="[('state', '=', 'draft')]"/>
                 <filter string="Approved" name="filter_approved" domain="[('state', '=', 'approved')]"/>
@@ -181,15 +208,12 @@
                 <filter string="Paid" name="filter_paid" domain="[('state', '=', 'paid')]"/>
                 <filter string="Cancelled" name="filter_cancelled" domain="[('state', '=', 'cancelled')]"/>
                 <separator/>
-                <filter string="Loan" name="filter_type_loan" domain="[('deduction_type', '=', 'loan')]"/>
-                <filter string="Salary Advance" name="filter_type_salary_advance" domain="[('deduction_type', '=', 'salary_advance')]"/>
-                <filter string="Cost Sharing" name="filter_type_cost_sharing" domain="[('deduction_type', '=', 'cost_sharing')]"/>
-                <filter string="Penalty" name="filter_type_penalty" domain="[('deduction_type', '=', 'penalty')]"/>
-                <separator/>
+                <filter string="Infinite" name="filter_infinite" domain="[('is_infinite', '=', True)]"/>
+                <filter string="Tel. Deduction" name="filter_tel" domain="[('is_tel_deduction', '=', True)]"/>
                 <filter string="Deduct from Salary" name="filter_deduct_salary" domain="[('deduct_from_salary', '=', True)]"/>
                 <group>
                     <filter string="Employee" name="group_employee" context="{'group_by': 'employee_id'}"/>
-                    <filter string="Deduction Type" name="group_deduction_type" context="{'group_by': 'deduction_type'}"/>
+                    <filter string="Deduction Type" name="group_deduction_type" context="{'group_by': 'deduction_type_id'}"/>
                     <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
                     <filter string="Company" name="group_company" context="{'group_by': 'company_id'}"
                             groups="base.group_multi_company"/>
@@ -210,7 +234,7 @@
                 Create an employee deduction
             </p>
             <p>
-                Select the deduction type, approve and activate it, then repay via
+                Select a configurable deduction type, approve and activate it, then repay via
                 salary deduction or manual payment until the balance reaches zero.
             </p>
         </field>

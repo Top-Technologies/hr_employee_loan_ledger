@@ -1,30 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
-    <!-- Smart button: active deduction balance -->
-    <record id="view_hr_employee_form_loan_smart_button" model="ir.ui.view">
-        <field name="name">hr.employee.form.loan.smart.button</field>
-        <field name="model">hr.employee</field>
-        <field name="inherit_id" ref="hr.view_employee_form"/>
-        <field name="arch" type="xml">
-            <xpath expr="//div[@name='button_box']" position="inside">
-                <button name="action_open_employee_loans"
-                        type="object"
-                        class="oe_stat_button"
-                        icon="fa-money"
-                        groups="hr.group_hr_user">
-                    <div class="o_stat_info">
-                        <span class="o_stat_value">
-                            <field name="loan_balance_total" widget="monetary"/>
-                        </span>
-                        <span class="o_stat_text">Deduction Balance</span>
-                    </div>
-                </button>
-            </xpath>
-        </field>
-    </record>
-
-    <!-- Deductions notebook page -->
+    <!-- Deductions notebook page MUST load before the smart button.
+         During upgrade, validating one employee-form inherit combines sibling
+         inherits from the DB; updating this page first avoids stale
+         deduction_type references. -->
     <record id="view_hr_employee_form_loan_page" model="ir.ui.view">
         <field name="name">hr.employee.form.loan.page</field>
         <field name="model">hr.employee</field>
@@ -80,11 +60,14 @@
                               decoration-success="state == 'paid'"
                               decoration-muted="state == 'cancelled'">
                             <field name="name"/>
-                            <field name="deduction_type"/>
+                            <field name="deduction_type_id"/>
                             <field name="loan_date"/>
                             <field name="principal_amount"/>
-                            <field name="installments"/>
+                            <field name="interest_type" optional="hide"/>
+                            <field name="interest_rate" optional="hide"/>
+                            <field name="installments" optional="show"/>
                             <field name="installment_amount" optional="show"/>
+                            <field name="tel_total_deduction" optional="hide"/>
                             <field name="deduct_from_salary" optional="show"/>
                             <field name="total_interest" optional="hide"/>
                             <field name="total_payable" optional="hide"/>
@@ -118,6 +101,29 @@
                         </list>
                     </field>
                 </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Smart button: active deduction balance -->
+    <record id="view_hr_employee_form_loan_smart_button" model="ir.ui.view">
+        <field name="name">hr.employee.form.loan.smart.button</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_open_employee_loans"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-money"
+                        groups="hr.group_hr_user">
+                    <div class="o_stat_info">
+                        <span class="o_stat_value">
+                            <field name="loan_balance_total" widget="monetary"/>
+                        </span>
+                        <span class="o_stat_text">Deduction Balance</span>
+                    </div>
+                </button>
             </xpath>
         </field>
     </record>

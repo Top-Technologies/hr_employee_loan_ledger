@@ -11,23 +11,6 @@ class HrEmployeeLoan(models.Model):
     _order = 'loan_date desc, id desc'
     _check_company_auto = True
 
-    DEDUCTION_TYPES = [
-        ('salary_advance', 'Salary Advance'),
-        ('program_advance', 'Program Advance'),
-        ('misc_advance', 'Miscellaneous Advance'),
-        ('loan', 'Loan'),
-        ('other_deduction', 'Other Deduction'),
-        ('cost_sharing', 'Cost Sharing'),
-        ('penalty', 'Penalty'),
-        ('credit_repays', 'Credit Repays'),
-        ('court_case', 'Court Case'),
-        ('advance_payment', 'Advance Payment'),
-        ('tel_deduction', '20% Tel. Deduction'),
-        ('debit_balance', 'Debit Balance'),
-        ('pf_returnable', 'PF Returnable'),
-        ('donation', 'Donation'),
-    ]
-
     name = fields.Char(
         string='Reference',
         required=True,
@@ -65,18 +48,31 @@ class HrEmployeeLoan(models.Model):
         required=True,
         default=lambda self: self.env.company.currency_id,
     )
-    deduction_type = fields.Selection(
-        selection=DEDUCTION_TYPES,
+    deduction_type_id = fields.Many2one(
+        comodel_name='hr.employee.deduction.type',
         string='Deduction Type',
         required=True,
-        default='loan',
         tracking=True,
         index=True,
+        ondelete='restrict',
+        default=lambda self: self.env.ref(
+            'hr_employee_loan_ledger.deduction_type_loan', raise_if_not_found=False
+        ),
     )
-    is_loan_type = fields.Boolean(
-        string='Is Loan Type',
-        compute='_compute_is_loan_type',
+    is_infinite = fields.Boolean(
+        related='deduction_type_id.is_infinite',
         store=True,
+        readonly=True,
+    )
+    has_installments = fields.Boolean(
+        related='deduction_type_id.has_installments',
+        store=True,
+        readonly=True,
+    )
+    is_tel_deduction = fields.Boolean(
+        related='deduction_type_id.is_tel_deduction',
+        store=True,
+        readonly=True,
     )
     loan_date = fields.Date(
         string='Date Taken',
@@ -89,6 +85,34 @@ class HrEmployeeLoan(models.Model):
         required=True,
         currency_field='currency_id',
         tracking=True,
+    )
+    # 20% Tel. Deduction component amounts
+    tel_intl_calls_sms = fields.Monetary(
+        string='International Calls / SMS',
+        currency_field='currency_id',
+        tracking=True,
+    )
+    tel_gift_package = fields.Monetary(
+        string='Gift Package Deductions',
+        currency_field='currency_id',
+        tracking=True,
+    )
+    tel_over_under_adjustment = fields.Monetary(
+        string='Over/Under Deduction Adjustment',
+        currency_field='currency_id',
+        tracking=True,
+        help='Positive or negative adjustment.',
+    )
+    tel_excess_usage = fields.Monetary(
+        string='Excess Usage Deduction',
+        currency_field='currency_id',
+        tracking=True,
+    )
+    tel_total_deduction = fields.Monetary(
+        string='Total Deduction',
+        compute='_compute_tel_total_deduction',
+        store=True,
+        currency_field='currency_id',
     )
     interest_rate = fields.Float(
         string='Interest Rate (%)',
@@ -108,10 +132,9 @@ class HrEmployeeLoan(models.Model):
     )
     installments = fields.Integer(
         string='Installments',
-        required=True,
         default=12,
         tracking=True,
-        help='Number of monthly installments / deduction periods.',
+        help='Number of monthly installments / deduction periods. Not used for infinite types.',
     )
     installment_amount = fields.Monetary(
         string='Installment Amount',
@@ -188,19 +211,63 @@ class HrEmployeeLoan(models.Model):
     )
     notes = fields.Text(string='Notes')
 
-    @api.depends('deduction_type')
-    def _compute_is_loan_type(self):
-        for loan in self:
-            loan.is_loan_type = loan.deduction_type == 'loan'
-
     def _get_deduction_type_label(self):
         self.ensure_one()
-        return dict(self.DEDUCTION_TYPES).get(self.deduction_type, _('Deduction'))
+        return self.deduction_type_id.display_name or _('Deduction')
 
-    @api.onchange('deduction_type')
-    def _onchange_deduction_type(self):
+    @api.depends(
+        'tel_intl_calls_sms',
+        'tel_gift_package',
+        'tel_over_under_adjustment',
+        'tel_excess_usage',
+        'is_tel_deduction',
+        'currency_id',
+    )
+    def _compute_tel_total_deduction(self):
+        for loan in self:
+            currency = loan.currency_id or loan.company_id.currency_id
+            if not loan.is_tel_deduction:
+                loan.tel_total_deduction = 0.0
+                continue
+            total = (
+                (loan.tel_intl_calls_sms or 0.0)
+                + (loan.tel_gift_package or 0.0)
+                + (loan.tel_over_under_adjustment or 0.0)
+                + (loan.tel_excess_usage or 0.0)
+            )
+            loan.tel_total_deduction = float_round(
+                total, precision_rounding=currency.rounding if currency else 0.01
+            )
+
+    @api.onchange('deduction_type_id')
+    def _onchange_deduction_type_id(self):
         if not self.interest_type:
             self.interest_type = 'flat'
+        if self.is_infinite:
+            self.installments = 0
+        elif not self.installments:
+            self.installments = 12
+        if not self.is_tel_deduction:
+            self.tel_intl_calls_sms = 0.0
+            self.tel_gift_package = 0.0
+            self.tel_over_under_adjustment = 0.0
+            self.tel_excess_usage = 0.0
+
+    @api.onchange(
+        'tel_intl_calls_sms',
+        'tel_gift_package',
+        'tel_over_under_adjustment',
+        'tel_excess_usage',
+        'is_tel_deduction',
+    )
+    def _onchange_tel_components(self):
+        if self.is_tel_deduction:
+            self.principal_amount = (
+                (self.tel_intl_calls_sms or 0.0)
+                + (self.tel_gift_package or 0.0)
+                + (self.tel_over_under_adjustment or 0.0)
+                + (self.tel_excess_usage or 0.0)
+            )
 
     @api.depends(
         'principal_amount',
@@ -208,28 +275,43 @@ class HrEmployeeLoan(models.Model):
         'interest_type',
         'installments',
         'currency_id',
+        'is_infinite',
+        'has_installments',
+        'tel_total_deduction',
+        'is_tel_deduction',
     )
     def _compute_totals(self):
         for loan in self:
             currency = loan.currency_id or loan.company_id.currency_id
             principal = loan.principal_amount or 0.0
+            if loan.is_tel_deduction:
+                principal = loan.tel_total_deduction or principal
             rate = loan.interest_rate or 0.0
             n = loan.installments or 0
 
-            if float_is_zero(principal, precision_rounding=currency.rounding) or n <= 0:
+            # Infinite / no installments: no EMI schedule; monthly amount = principal
+            if loan.is_infinite or not loan.has_installments or n <= 0:
+                loan.total_interest = 0.0
+                loan.total_payable = float_round(
+                    principal, precision_rounding=currency.rounding
+                )
+                loan.installment_amount = float_round(
+                    principal, precision_rounding=currency.rounding
+                )
+                continue
+
+            if float_is_zero(principal, precision_rounding=currency.rounding):
                 loan.total_interest = 0.0
                 loan.total_payable = 0.0
                 loan.installment_amount = 0.0
                 continue
 
             if loan.interest_type == 'flat':
-                # Flat: Interest = P × annual_rate × years
                 years = n / 12.0
                 total_interest = principal * (rate / 100.0) * years
                 total_payable = principal + total_interest
                 installment = total_payable / n
             else:
-                # Reducing balance EMI
                 monthly_rate = (rate / 100.0) / 12.0
                 if float_is_zero(monthly_rate, precision_digits=8):
                     installment = principal / n
@@ -267,15 +349,22 @@ class HrEmployeeLoan(models.Model):
             loan.total_credit = sum(lines.mapped('credit'))
             loan.balance_due = lines[-1].running_balance if lines else 0.0
 
-    @api.constrains('principal_amount', 'installments', 'interest_rate')
+    @api.constrains(
+        'principal_amount',
+        'installments',
+        'interest_rate',
+        'is_infinite',
+        'has_installments',
+        'is_tel_deduction',
+        'tel_total_deduction',
+    )
     def _check_loan_amounts(self):
         for loan in self:
             currency = loan.currency_id or loan.company_id.currency_id
-            if float_compare(
-                loan.principal_amount, 0.0, precision_rounding=currency.rounding
-            ) <= 0:
-                raise ValidationError(_('Amount must be greater than zero.'))
-            if loan.installments <= 0:
+            amount = loan.tel_total_deduction if loan.is_tel_deduction else loan.principal_amount
+            if float_compare(amount, 0.0, precision_rounding=currency.rounding) <= 0:
+                raise ValidationError(_('Amount / Total Deduction must be greater than zero.'))
+            if loan.has_installments and not loan.is_infinite and loan.installments <= 0:
                 raise ValidationError(_('Number of installments must be greater than zero.'))
             if loan.interest_rate < 0:
                 raise ValidationError(_('Interest rate cannot be negative.'))
@@ -309,6 +398,19 @@ class HrEmployeeLoan(models.Model):
                     vals.get('company_id') or self.env.company.id
                 )
                 vals['currency_id'] = company.currency_id.id
+            # Sync tel total into principal when creating
+            type_id = vals.get('deduction_type_id')
+            if type_id:
+                dtype = self.env['hr.employee.deduction.type'].browse(type_id)
+                if dtype.is_tel_deduction:
+                    vals['principal_amount'] = (
+                        vals.get('tel_intl_calls_sms', 0.0)
+                        + vals.get('tel_gift_package', 0.0)
+                        + vals.get('tel_over_under_adjustment', 0.0)
+                        + vals.get('tel_excess_usage', 0.0)
+                    )
+                if dtype.is_infinite:
+                    vals['installments'] = 0
         return super().create(vals_list)
 
     def write(self, vals):
@@ -320,7 +422,11 @@ class HrEmployeeLoan(models.Model):
             'loan_date',
             'employee_id',
             'currency_id',
-            'deduction_type',
+            'deduction_type_id',
+            'tel_intl_calls_sms',
+            'tel_gift_package',
+            'tel_over_under_adjustment',
+            'tel_excess_usage',
         }
         if protected.intersection(vals):
             locked = self.filtered(lambda l: l.state in ('active', 'paid'))
@@ -332,6 +438,22 @@ class HrEmployeeLoan(models.Model):
                     )
                 )
         res = super().write(vals)
+        tel_keys = {
+            'tel_intl_calls_sms',
+            'tel_gift_package',
+            'tel_over_under_adjustment',
+            'tel_excess_usage',
+            'deduction_type_id',
+        }
+        if tel_keys.intersection(vals):
+            for loan in self.filtered(lambda l: l.is_tel_deduction and l.state == 'draft'):
+                total = loan.tel_total_deduction
+                if float_compare(
+                    loan.principal_amount,
+                    total,
+                    precision_rounding=(loan.currency_id.rounding if loan.currency_id else 0.01),
+                ) != 0:
+                    super(HrEmployeeLoan, loan).write({'principal_amount': total})
         if 'deduct_from_salary' in vals:
             for loan in self:
                 if loan.deduct_from_salary and loan.state == 'active':
@@ -408,9 +530,8 @@ class HrEmployeeLoan(models.Model):
             if float_is_zero(balance, precision_rounding=currency.rounding):
                 raise UserError(_('Deduction %s has no outstanding balance.', loan.name))
 
-            if loan.interest_type == 'flat':
-                # Spread total scheduled interest evenly across installments
-                interest = (loan.total_interest or 0.0) / (loan.installments or 1)
+            if loan.interest_type == 'flat' and loan.has_installments and loan.installments:
+                interest = (loan.total_interest or 0.0) / loan.installments
             else:
                 monthly_rate = (loan.interest_rate or 0.0) / 100.0 / 12.0
                 interest = balance * monthly_rate
@@ -433,6 +554,10 @@ class HrEmployeeLoan(models.Model):
     def action_view_schedule(self):
         """Open a read-only amortization schedule preview (does not post ledger entries)."""
         self.ensure_one()
+        if self.is_infinite or not self.has_installments:
+            raise UserError(
+                _('Amortization schedule is not available for infinite / open-ended deductions.')
+            )
         wizard = self.env['hr.employee.loan.schedule.wizard'].create({
             'loan_id': self.id,
         })
@@ -468,6 +593,12 @@ class HrEmployeeLoan(models.Model):
 
     def _create_disbursement_entry(self):
         self.ensure_one()
+        amount = self.tel_total_deduction if self.is_tel_deduction else self.principal_amount
+        if self.is_tel_deduction and float_compare(
+            self.principal_amount, amount,
+            precision_rounding=self.currency_id.rounding,
+        ) != 0:
+            super(HrEmployeeLoan, self).write({'principal_amount': amount})
         self.env['hr.employee.loan.ledger'].create({
             'loan_id': self.id,
             'date': self.loan_date or fields.Date.context_today(self),
@@ -477,7 +608,7 @@ class HrEmployeeLoan(models.Model):
                 type=self._get_deduction_type_label(),
                 ref=self.name,
             ),
-            'debit': self.principal_amount,
+            'debit': amount,
             'credit': 0.0,
         })
 
@@ -586,24 +717,29 @@ class HrEmployeeLoan(models.Model):
             if float_is_zero(monthly, precision_rounding=currency.rounding):
                 monthly = loan.balance_due
             total = max(loan.total_payable or 0.0, loan.balance_due or 0.0, monthly)
+            duration_type = 'unlimited' if loan.is_infinite else 'limited'
 
             attachment = loan.salary_attachment_id.sudo()
             if attachment:
                 vals = {
                     'monthly_amount': monthly,
-                    'total_amount': max(total, attachment.paid_amount + loan.balance_due),
+                    'duration_type': duration_type,
                     'description': _(
                         '%(type)s — %(ref)s',
                         type=loan._get_deduction_type_label(),
                         ref=loan.name,
                     ),
                 }
+                if not loan.is_infinite:
+                    vals['total_amount'] = max(
+                        total, attachment.paid_amount + loan.balance_due
+                    )
                 if attachment.state != 'open' and loan.state == 'active':
                     vals.update({'state': 'open', 'date_end': False})
                 attachment.write(vals)
                 continue
 
-            attachment = Attachment.create({
+            create_vals = {
                 'employee_ids': [(6, 0, [loan.employee_id.id])],
                 'company_id': loan.company_id.id,
                 'description': _(
@@ -612,13 +748,15 @@ class HrEmployeeLoan(models.Model):
                     ref=loan.name,
                 ),
                 'other_input_type_id': input_type.id,
-                'duration_type': 'limited',
+                'duration_type': duration_type,
                 'monthly_amount': monthly,
-                'total_amount': total,
                 'date_start': loan.loan_date or fields.Date.context_today(loan),
                 'state': 'open',
                 'loan_id': loan.id,
-            })
+            }
+            if not loan.is_infinite:
+                create_vals['total_amount'] = total
+            attachment = Attachment.create(create_vals)
             loan.with_context(allow_loan_ledger_edit=True).write({
                 'salary_attachment_id': attachment.id,
             })
@@ -646,12 +784,6 @@ class HrEmployeeLoan(models.Model):
             monthly = loan.installment_amount or loan.balance_due
             if float_is_zero(monthly, precision_rounding=currency.rounding):
                 monthly = max(loan.balance_due, currency.rounding)
-            needed_total = float_round(
-                attachment.paid_amount + loan.balance_due,
-                precision_rounding=currency.rounding,
-            )
-            if float_compare(needed_total, monthly, precision_rounding=currency.rounding) < 0:
-                needed_total = monthly
 
             vals = {}
             if attachment.state != 'open' and loan.state == 'active':
@@ -660,10 +792,24 @@ class HrEmployeeLoan(models.Model):
                 monthly, attachment.monthly_amount, precision_rounding=currency.rounding
             ) != 0:
                 vals['monthly_amount'] = monthly
-            if float_compare(
-                needed_total, attachment.total_amount, precision_rounding=currency.rounding
-            ) > 0:
-                vals['total_amount'] = needed_total
+            if loan.is_infinite:
+                vals['duration_type'] = 'unlimited'
+            else:
+                needed_total = float_round(
+                    attachment.paid_amount + loan.balance_due,
+                    precision_rounding=currency.rounding,
+                )
+                if float_compare(
+                    needed_total, monthly, precision_rounding=currency.rounding
+                ) < 0:
+                    needed_total = monthly
+                if float_compare(
+                    needed_total,
+                    attachment.total_amount,
+                    precision_rounding=currency.rounding,
+                ) > 0:
+                    vals['total_amount'] = needed_total
+                vals['duration_type'] = 'limited'
             if vals:
                 attachment.write(vals)
 

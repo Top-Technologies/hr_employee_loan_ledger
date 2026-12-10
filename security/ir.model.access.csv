@@ -1,4 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hr_employee_deduction_type_hr_user,hr.employee.deduction.type.hr.user,model_hr_employee_deduction_type,hr.group_hr_user,1,0,0,0
+access_hr_employee_deduction_type_hr_manager,hr.employee.deduction.type.hr.manager,model_hr_employee_deduction_type,hr.group_hr_manager,1,1,1,1
 access_hr_employee_loan_hr_user,hr.employee.loan.hr.user,model_hr_employee_loan,hr.group_hr_user,1,0,0,0
 access_hr_employee_loan_hr_manager,hr.employee.loan.hr.manager,model_hr_employee_loan,hr.group_hr_manager,1,1,1,1
 access_hr_employee_loan_ledger_hr_user,hr.employee.loan.ledger.hr.user,model_hr_employee_loan_ledger,hr.group_hr_user,1,0,0,0
